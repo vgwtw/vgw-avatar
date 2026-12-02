@@ -13,6 +13,8 @@
   #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   svg { width: min(100vw, 88vh); height: min(100vh, 100vw * 1.13); }
 
+  .look-earring, .look-glasses { display: none; }
+  svg[data-look="earring"] .look-earring, svg[data-look="glasses"] .look-glasses { display: inline; }
   #start { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: rgba(0,0,0,.55); cursor: pointer; z-index: 5; }
   #start button { font: inherit; font-size: 18px; padding: 12px 28px; border-radius: 999px; border: 0; background: var(--accent); color: #111; cursor: pointer; }
   #start p { margin: 0; color: #ccc; font-size: 14px; }
@@ -31,7 +33,7 @@
 </head>
 <body>
 <div id="stage">
-<svg viewBox="-350 -400 700 790" aria-label="VGW 角色">
+<svg id="svg" viewBox="-350 -400 700 790" aria-label="VGW 角色">
   <defs>
     <linearGradient id="fill" x1="0" y1="0" x2="0.4" y2="1">
       <stop offset="0" stop-color="#f4f4f4"/>
@@ -43,6 +45,10 @@
       <feComposite in2="blur" operator="in" result="halo"/>
       <feMerge><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#ffe46b"/>
+      <stop offset="1" stop-color="#f5b800"/>
+    </linearGradient>
   </defs>
 
   <g id="root" filter="url(#glow)">
@@ -53,8 +59,9 @@
       </g>
       <!-- V: head (two arms open like a mouth when talking) -->
       <g id="head">
-        <g id="vL"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="-170,-264 -74,-264 30,-84 -46,-84"/></g>
-        <g id="vR"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="170,-264 74,-264 -30,-84 46,-84"/></g>
+        <g id="vL"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="-170,-264 -74,-264 30,-84 -46,-84"/><g class="look-glasses"><circle cx="-75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M -68 -205 q -8 -3 -14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="-104" y1="-192" x2="-124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g><g class="look-earring"><g id="earSwing" transform="translate(-156 -232)"><circle cx="0" cy="11" r="11" fill="none" stroke="url(#gold)" stroke-width="5"/><rect x="-10" y="26" width="20" height="46" rx="10" fill="url(#gold)"/><circle cx="0" cy="88" r="10.5" fill="url(#gold)"/></g></g></g>
+        <g id="vR"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="170,-264 74,-264 -30,-84 46,-84"/><g class="look-glasses"><circle cx="75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M 68 -205 q 8 -3 14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="104" y1="-192" x2="124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g></g>
+        <path id="bridge" class="look-glasses" fill="none" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/>
       </g>
       <!-- G: body -->
       <g id="body" fill="none" stroke="url(#fill)">
@@ -83,6 +90,12 @@
   <input id="gain" type="range" min="0.3" max="2" step="0.05" value="1">
   <label for="mic">麥克風</label>
   <select id="mic"><option value="">預設</option></select>
+  <label for="look">造型（按 1 / 2 / 3 切換）</label>
+  <select id="look">
+    <option value="basic">基本</option>
+    <option value="earring">驚嘆號耳環</option>
+    <option value="glasses">眼鏡</option>
+  </select>
   <label for="bg">背景</label>
   <select id="bg">
     <option value="dark">深色光暈</option>
@@ -112,6 +125,13 @@
   thr.oninput = () => store.set('thr', thr.value);
   gain.oninput = () => store.set('gain', gain.value);
   bg.onchange = () => { store.set('bg', bg.value); applyBg(); };
+  const look = $('look'), svgEl = $('svg');
+  const LOOKS = ['basic', 'earring', 'glasses'];
+  const applyLook = () => { svgEl.dataset.look = look.value; };
+  look.value = LOOKS.includes(params.get('look')) ? params.get('look') : store.get('look', 'basic');
+  if (!LOOKS.includes(look.value)) look.value = 'basic';
+  applyLook();
+  look.onchange = () => { store.set('look', look.value); applyLook(); };
 
   // ---------- panel visibility ----------
   const panel = $('panel');
@@ -120,6 +140,8 @@
   if (params.has('clean')) panel.classList.add('hidden'); else show();
   addEventListener('mousemove', show);
   addEventListener('keydown', e => {
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
+    if (n !== undefined) { look.value = LOOKS[n]; look.onchange(); }
     if (e.code === 'KeyD') { DEMO = !DEMO; if (DEMO && startEl.isConnected) startEl.remove(); }
     if (e.code === 'KeyH') { manualHidden = !manualHidden; manualHidden ? panel.classList.add('hidden') : show(); }
   });
@@ -170,9 +192,10 @@
   if (DEMO) begin();
 
   // ---------- animation ----------
-  const el = { figure: $('figure'), head: $('head'), vL: $('vL'), vR: $('vR'), body: $('body'),
+  const el = { bridge: $('bridge'), earSwing: $('earSwing'), figure: $('figure'), head: $('head'), vL: $('vL'), vR: $('vR'), body: $('body'),
                handL: $('handL'), handR: $('handR'), legs: $('legs'), glow: $('glowColor') };
   const meterFill = $('meterFill'), meterThr = $('meterThr');
+  let earA = 0, earW = 0;
   let env = 0, talk = 0, lastVoice = 0, phase = 0, prev = performance.now();
   const METER_MAX = 0.2;
 
@@ -198,7 +221,8 @@
 
     // whole figure: idle float + sway when talking
     const fy = breathe * 4 - Math.abs(Math.sin(phase)) * 10 * k;
-    el.figure.setAttribute('transform', `translate(0 ${fy.toFixed(2)}) rotate(${(15 + Math.sin(phase * 0.5) * 4 * k).toFixed(2)})`);
+    const figRot = 15 + Math.sin(phase * 0.5) * 4 * k;
+    el.figure.setAttribute('transform', `translate(0 ${fy.toFixed(2)}) rotate(${figRot.toFixed(2)})`);
 
     // head: V arms open with the voice level (mouth), head bobs and tilts
     const open = Math.min(1, k) * 9 + Math.max(0, level - threshold) / threshold * 2.5 * g;
@@ -206,7 +230,21 @@
     el.vL.setAttribute('transform', `rotate(${(-mouth).toFixed(2)} 0 -92)`);
     el.vR.setAttribute('transform', `rotate(${mouth.toFixed(2)} 0 -92)`);
     const hy = -breathe * 2 - Math.sin(phase * 2) * 6 * k;
-    el.head.setAttribute('transform', `translate(0 ${hy.toFixed(2)}) rotate(${(Math.sin(phase) * 6 * k).toFixed(2)} 0 -92)`);
+    const headRot = Math.sin(phase) * 6 * k;
+    el.head.setAttribute('transform', `translate(0 ${hy.toFixed(2)}) rotate(${headRot.toFixed(2)} 0 -92)`);
+
+    // glasses bridge: joins the two lenses, which ride on the arms as the mouth opens
+    const rot = (x, y, deg) => { const r = deg * Math.PI / 180, dx = x, dy = y + 92;
+      return [dx * Math.cos(r) - dy * Math.sin(r), -92 + dx * Math.sin(r) + dy * Math.cos(r)]; };
+    const [ax, ay] = rot(-46, -190, -mouth), [bx, by] = rot(46, -190, mouth);
+    el.bridge.setAttribute('d', `M ${ax.toFixed(1)} ${ay.toFixed(1)} Q 0 ${(Math.min(ay, by) - 16).toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`);
+
+    // earring: a pendulum that hangs toward the screen's "down" and lags behind head movement
+    const parentRot = figRot + headRot - mouth;
+    earW += (-40 * earA - 2.2 * earW) * dt + Math.sin(phase * 2) * 60 * k * dt;
+    earA += earW * dt;
+    earA = Math.max(-35, Math.min(35, earA));
+    el.earSwing.setAttribute('transform', `translate(-156 -232) rotate(${(earA - parentRot).toFixed(2)}) scale(1.4)`);
 
     // body: gentle pulse
     const s = 1 + breathe * 0.012 + Math.sin(phase * 2) * 0.04 * k;
