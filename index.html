@@ -89,7 +89,7 @@
     <option value="green">綠幕（OBS 去背）</option>
     <option value="transparent">透明（OBS 瀏覽器來源）</option>
   </select>
-  <div class="hint">按 <b>H</b> 隱藏/顯示面板，按 <b>D</b> 開關示範模式（不用麥克風，模擬講話），滑鼠靜止 4 秒也會自動隱藏。<br>設定會記在這台電腦的瀏覽器。</div>
+  <div class="hint">滑鼠移到畫面上會出現面板（OBS 請用「互動」視窗）。按 <b>H</b> 隱藏/顯示面板，按 <b>D</b> 開關示範模式（不用麥克風，模擬講話），滑鼠靜止 4 秒也會自動隱藏。<br>設定會記在這台電腦的瀏覽器。</div>
 </div>
 
 <script>
@@ -104,8 +104,8 @@
     set(k, v) { try { localStorage.setItem('vgw-avatar-' + k, v); } catch {} }
   };
   const thr = $('thr'), gain = $('gain'), bg = $('bg'), mic = $('mic');
-  thr.value = store.get('thr', thr.value);
-  gain.value = store.get('gain', gain.value);
+  thr.value = params.get('thr') || store.get('thr', thr.value);
+  gain.value = params.get('gain') || store.get('gain', gain.value);
   bg.value = params.get('bg') || store.get('bg', 'dark');
   const applyBg = () => { document.body.className = bg.value === 'dark' ? '' : 'bg-' + bg.value; };
   applyBg();
@@ -115,13 +115,13 @@
 
   // ---------- panel visibility ----------
   const panel = $('panel');
-  let manualHidden = params.has('clean'), idleTimer;
+  let manualHidden = false, idleTimer;
   const show = () => { if (manualHidden) return; panel.classList.remove('hidden'); clearTimeout(idleTimer); idleTimer = setTimeout(() => panel.classList.add('hidden'), 4000); };
-  if (manualHidden) panel.classList.add('hidden'); else show();
+  if (params.has('clean')) panel.classList.add('hidden'); else show();
   addEventListener('mousemove', show);
   addEventListener('keydown', e => {
-    if (e.key === 'd' || e.key === 'D') { DEMO = !DEMO; if (DEMO && startEl.isConnected) startEl.remove(); }
-    if (e.key === 'h' || e.key === 'H') { manualHidden = !manualHidden; manualHidden ? panel.classList.add('hidden') : show(); }
+    if (e.code === 'KeyD') { DEMO = !DEMO; if (DEMO && startEl.isConnected) startEl.remove(); }
+    if (e.code === 'KeyH') { manualHidden = !manualHidden; manualHidden ? panel.classList.add('hidden') : show(); }
   });
 
   // ---------- audio ----------
