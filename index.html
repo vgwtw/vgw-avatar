@@ -56,7 +56,7 @@
   </defs>
 
   <g id="root" filter="url(#glow)">
-    <g id="figure" transform="rotate(15)">
+    <g id="figure">
       <!-- W: legs -->
       <g id="legs">
         <polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="24" stroke-linejoin="round" points="-122,96 -60,96 -36,168 -12,106 12,106 36,168 60,96 122,96 72,238 20,238 0,186 -20,238 -72,238"/>
@@ -107,6 +107,12 @@
     <option value="earring">驚嘆號耳環</option>
     <option value="glasses">眼鏡</option>
   </select>
+  <label for="lean">身體傾斜</label>
+  <select id="lean">
+    <option value="right">向右倒</option>
+    <option value="left">向左倒</option>
+    <option value="none">站直</option>
+  </select>
   <label for="bg">背景</label>
   <select id="bg">
     <option value="dark">深色光暈</option>
@@ -156,6 +162,11 @@
   if (!LOOKS.includes(look.value)) look.value = 'basic';
   applyLook();
   look.onchange = () => { store.set('look', look.value); applyLook(); };
+  const LEANS = { right: 15, left: -15, none: 0 };
+  const lean = $('lean');
+  lean.value = params.get('lean') in LEANS ? params.get('lean') : store.get('lean', 'right');
+  if (!(lean.value in LEANS)) lean.value = 'right';
+  lean.onchange = () => store.set('lean', lean.value);
 
   // ---------- panel visibility ----------
   const panel = $('panel');
@@ -270,7 +281,7 @@
 
     // whole figure: idle float + sway when talking
     const fy = breathe * 4 - Math.abs(Math.sin(phase)) * 10 * k;
-    const figRot = 15 + Math.sin(phase * 0.5) * 4 * k;
+    const figRot = LEANS[lean.value] + Math.sin(phase * 0.5) * 4 * k;
     el.figure.setAttribute('transform', `translate(0 ${fy.toFixed(2)}) rotate(${figRot.toFixed(2)})`);
 
     // head: V arms open with the voice level (mouth), head bobs and tilts
