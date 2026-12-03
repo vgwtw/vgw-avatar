@@ -24,6 +24,10 @@
   #panel h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
   #panel label { display: block; margin: 10px 0 4px; color: var(--muted); }
   #panel select, #panel input[type=range] { width: 100%; }
+  #panel .pick { display: flex; gap: 6px; }
+  #panel .pick select { flex: 1; min-width: 0; }
+  #panel .pick button { flex: none; width: 30px; font: inherit; border: 0; border-radius: 6px; background: #444; color: #eee; cursor: pointer; }
+  #panel .pick button:hover { background: #555; }
   #meter { position: relative; height: 10px; border-radius: 5px; background: #333; overflow: hidden; }
   #meterFill { position: absolute; inset: 0 auto 0 0; width: 0; background: #8a8a8a; }
   #meterFill.on { background: #7be08a; }
@@ -123,6 +127,19 @@
     get(k, d) { try { const v = localStorage.getItem('vgw-avatar-' + k); return v === null ? d : v; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('vgw-avatar-' + k, v); } catch {} }
   };
+  // OBS's Interact window can't open <select> dropdowns, so every menu also gets ◀ ▶ buttons
+  document.querySelectorAll('#panel select').forEach(sel => {
+    const wrap = document.createElement('div');
+    wrap.className = 'pick';
+    sel.replaceWith(wrap);
+    const step = (text, d) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text;
+      b.onclick = () => { const n = sel.options.length; if (n < 2) return; sel.selectedIndex = (sel.selectedIndex + d + n) % n; if (sel.onchange) sel.onchange(); };
+      return b;
+    };
+    wrap.append(step('◀', -1), sel, step('▶', 1));
+  });
   const thr = $('thr'), gain = $('gain'), bg = $('bg'), mic = $('mic');
   thr.value = params.get('thr') || store.get('thr', thr.value);
   gain.value = params.get('gain') || store.get('gain', gain.value);
