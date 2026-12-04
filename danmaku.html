@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGW Danmaku</title>
+<style>
+  :root { --size: 42px; --gold: #ffd23a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  body.preview { background: #1b1b1b; }
+  #stage { position: fixed; inset: 0; pointer-events: none; }
+  .dm { position: absolute; left: 0; white-space: nowrap; font-size: var(--size); font-weight: 800; line-height: 1.25; color: #fff; will-change: transform;
+        text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000, 2px 2px 3px rgba(0,0,0,.7); }
+  .dm .who { font-size: .62em; font-weight: 600; opacity: .85; margin-right: .4em; }
+  .dm.mod { color: #9fd7ff; }
+  .dm.owner { color: var(--gold); }
+  .dm.sc { color: #111; text-shadow: none; background: var(--gold); padding: .05em .5em; border-radius: .6em; box-shadow: 0 0 18px rgba(255,210,58,.6); }
+  .dm.sc .amt { font-size: .62em; margin-right: .4em; }
+
+  #status { position: fixed; left: 12px; top: 12px; max-width: min(520px, calc(100vw - 24px)); padding: 8px 12px; border-radius: 8px; background: rgba(0,0,0,.72); color: #eee; font-size: 14px; line-height: 1.5; white-space: pre-line; transition: opacity .5s; z-index: 3; }
+  #status.hide { opacity: 0; }
+
+  #setup { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #161616; color: #eee; z-index: 4; padding: 16px; box-sizing: border-box; overflow: auto; }
+  body.setup #setup { display: flex; }
+  #setup form { width: min(560px, 100%); background: #242424; border-radius: 14px; padding: 20px 22px; box-sizing: border-box; font-size: 14px; }
+  #setup h1 { margin: 0 0 4px; font-size: 20px; }
+  #setup p { margin: 0 0 14px; color: #aaa; line-height: 1.6; }
+  #setup label { display: block; margin: 12px 0 4px; color: #bbb; }
+  #setup input[type=text], #setup input[type=number] { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid #444; background: #1a1a1a; color: #eee; font: inherit; }
+  #setup .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  #setup .check { display: flex; gap: 8px; align-items: center; margin-top: 12px; color: #bbb; }
+  #setup .btns { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  #setup button { font: inherit; padding: 9px 16px; border-radius: 999px; border: 0; cursor: pointer; background: #444; color: #eee; }
+  #setup button.primary { background: #f5b800; color: #111; font-weight: 600; }
+  #out { margin-top: 14px; word-break: break-all; background: #1a1a1a; border-radius: 8px; padding: 10px; color: #ffe46b; display: none; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="status" class="hide"></div>
+
+<div id="setup">
+  <form id="form" autocomplete="off">
+    <h1>VGW 彈幕設定</h1>
+    <p>把 YouTube 直播聊天室變成彈幕，給 OBS「瀏覽器來源」用（背景透明，不需要麥克風）。填好後按「產生連結」，把連結貼到 OBS。</p>
+    <label for="fKey">YouTube API 金鑰</label>
+    <input id="fKey" type="text" placeholder="AIza…">
+    <label for="fV">直播網址或影片 ID</label>
+    <input id="fV" type="text" placeholder="https://www.youtube.com/live/xxxxxxxxxxx">
+    <div class="row">
+      <div><label for="fSize">字級（px）</label><input id="fSize" type="number" value="42" min="16" max="120"></div>
+      <div><label for="fSpeed">速度（秒飛過一次）</label><input id="fSpeed" type="number" value="9" min="3" max="30"></div>
+      <div><label for="fArea">使用畫面上方（%）</label><input id="fArea" type="number" value="70" min="20" max="100"></div>
+    </div>
+    <label for="fBlock">不顯示含這些字的留言（用逗號分隔）</label>
+    <input id="fBlock" type="text" placeholder="例如：廣告,http">
+    <label class="check"><input id="fName" type="checkbox"> 顯示留言者名稱</label>
+    <div class="btns">
+      <button class="primary" type="submit">產生連結</button>
+      <button type="button" id="demoBtn">示範預覽</button>
+    </div>
+    <div id="out"></div>
+  </form>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const num = (k, d, lo, hi) => { const v = parseFloat(params.get(k)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+
+  const KEY = (params.get('key') || '').trim();
+  const VIDEO = parseVideoId(params.get('v') || '');
+  const DEMO = params.has('demo');
+  const SIZE = num('size', 42, 16, 120);
+  const SPEED = num('speed', 9, 3, 30);          // seconds to cross the screen
+  const AREA = num('area', 70, 20, 100) / 100;   // top fraction of the screen used
+  const POLL = num('poll', 5, 2, 60) * 1000;     // min ms between chat requests (quota)
+  const SHOW_NAME = params.get('name') === '1';
+  const MAXLEN = num('max', 40, 5, 200);
+  const BLOCK = (params.get('block') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+
+  document.documentElement.style.setProperty('--size', SIZE + 'px');
+  const stage = $('stage'), statusEl = $('status');
+
+  function parseVideoId(s) {
+    s = s.trim();
+    if (/^[\w-]{11}$/.test(s)) return s;
+    const m = s.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/);
+    return m ? m[1] : '';
+  }
+
+  let statusTimer;
+  function status(text, sticky) {
+    statusEl.textContent = text;
+    statusEl.classList.remove('hide');
+    clearTimeout(statusTimer);
+    if (!sticky) statusTimer = setTimeout(() => statusEl.classList.add('hide'), 6000);
+  }
+
+  // ---------- setup screen ----------
+  if (!DEMO && (!KEY || !VIDEO)) {
+    document.body.classList.add('setup');
+    if (KEY) $('fKey').value = KEY;
+    if (params.get('v')) $('fV').value = params.get('v');
+    const build = demo => {
+      const q = new URLSearchParams();
+      if (demo) q.set('demo', '');
+      else {
+        const key = $('fKey').value.trim(), v = parseVideoId($('fV').value);
+        if (!key) { alert('請填 API 金鑰'); return; }
+        if (!v) { alert('看不懂這個直播網址，請貼 YouTube 直播網址或 11 碼影片 ID'); return; }
+        q.set('key', key); q.set('v', v);
+      }
+      if (+$('fSize').value !== 42) q.set('size', $('fSize').value);
+      if (+$('fSpeed').value !== 9) q.set('speed', $('fSpeed').value);
+      if (+$('fArea').value !== 70) q.set('area', $('fArea').value);
+      if ($('fBlock').value.trim()) q.set('block', $('fBlock').value.trim());
+      if ($('fName').checked) q.set('name', '1');
+      return location.origin + location.pathname + '?' + q.toString().replace(/=(&|$)/g, '$1');
+    };
+    $('form').onsubmit = e => {
+      e.preventDefault();
+      const url = build(false); if (!url) return;
+      const out = $('out'); out.style.display = 'block'; out.textContent = url;
+      navigator.clipboard?.writeText(url).then(() => { out.textContent = url + '\n（已複製）'; }, () => {});
+    };
+    $('demoBtn').onclick = () => { location.href = build(true) + '&preview'; };
+    return;
+  }
+  if (params.has('preview')) document.body.classList.add('preview');
+
+  // ---------- lanes ----------
+  let lanes = [], laneH = 0;
+  function layout() {
+    laneH = Math.round(SIZE * 1.45);
+    const n = Math.max(1, Math.floor((innerHeight * AREA - 8) / laneH));
+    lanes = Array.from({ length: n }, (_, i) => lanes[i] || { freeAt: 0 });
+  }
+  layout();
+  addEventListener('resize', layout);
+
+  const queue = [];
+  function enqueue(msg) {
+    if (queue.length > 60) queue.shift();
+    queue.push(msg);
+  }
+
+  function launch(msg) {
+    const now = performance.now();
+    const el = document.createElement('div');
+    el.className = 'dm' + (msg.cls ? ' ' + msg.cls : '');
+    if (msg.amount) { const a = document.createElement('span'); a.className = 'amt'; a.textContent = msg.amount; el.append(a); }
+    if (SHOW_NAME && msg.author) { const w = document.createElement('span'); w.className = 'who'; w.textContent = msg.author; el.append(w); }
+    el.append(document.createTextNode(msg.text));
+    el.style.visibility = 'hidden';
+    stage.append(el);
+    const w = el.offsetWidth, W = innerWidth;
+    const speed = W / (SPEED * 1000);              // px per ms, the same for every item
+    const dur = (W + w) / speed;
+    // every item moves at the same speed, so a lane is free again once the
+    // previous item's tail is on screen with a gap behind it
+    const enterAt = now + (w + SIZE * 1.5) / speed;
+    let lane = lanes.findIndex(l => l.freeAt <= now);
+    if (lane < 0) { el.remove(); return false; }
+    lanes[lane].freeAt = enterAt;
+    el.style.top = (8 + lane * laneH) + 'px';
+    el.style.visibility = '';
+    const anim = el.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: 'linear' });
+    anim.onfinish = () => el.remove();
+    return true;
+  }
+
+  (function pump() {
+    while (queue.length && launch(queue[0])) queue.shift();
+    requestAnimationFrame(pump);
+  })();
+
+  function clean(text) {
+    text = text.replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    const low = text.toLowerCase();
+    if (BLOCK.some(b => low.includes(b))) return '';
+    const chars = [...text];
+    return chars.length > MAXLEN ? chars.slice(0, MAXLEN).join('') + '…' : text;
+  }
+
+  // ---------- demo ----------
+  if (DEMO) {
+    const lines = ['哈囉大家好', '放視大賞衝啊', '今年報名截止是什麼時候？', '+1', '講者好可愛', 'VGW 好帥', '學生組可以團體報名嗎', '期待今年的作品', '笑死', '想看去年的得獎作品', '有沒有簡報可以下載', '聲音很清楚', '這個 V 皮也太可愛', '好期待', '請問遊戲類要附什麼', '👏👏👏', '從台南來看的', '主持人加油'];
+    const names = ['小明', 'Amy', '阿哲', 'gamer_tw', '設計系小王', 'Leo'];
+    status('示範模式：產生假留言', false);
+    const tick = () => {
+      const r = Math.random();
+      const msg = { text: clean(lines[Math.floor(Math.random() * lines.length)]), author: names[Math.floor(Math.random() * names.length)] };
+      if (r < 0.05) { msg.cls = 'sc'; msg.amount = 'NT$150'; msg.text = '支持放視大賞！'; }
+      else if (r < 0.12) msg.cls = 'mod';
+      enqueue(msg);
+      setTimeout(tick, 250 + Math.random() * 1200);
+    };
+    tick();
+    return;
+  }
+
+  // ---------- YouTube ----------
+  const API = 'https://www.googleapis.com/youtube/v3/';
+  async function api(path, q) {
+    const u = new URL(API + path);
+    Object.entries({ ...q, key: KEY }).forEach(([k, v]) => u.searchParams.set(k, v));
+    const res = await fetch(u);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const reason = data.error?.errors?.[0]?.reason || '';
+      const err = new Error(data.error?.message || ('HTTP ' + res.status));
+      err.reason = reason; err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function explain(err) {
+    const r = err.reason;
+    if (r === 'quotaExceeded' || r === 'rateLimitExceeded') return 'API 今天的額度用完了（每天台灣時間下午 3 點重置），或請求太頻繁';
+    if (r === 'keyInvalid' || /API key not valid/i.test(err.message)) return 'API 金鑰不正確';
+    if (r === 'accessNotConfigured' || /has not been used|disabled/i.test(err.message)) return '這把金鑰的專案還沒啟用 YouTube Data API v3';
+    if (/referer|referrer/i.test(err.message)) return '金鑰的「網站限制」擋住了這個網址，請把 vgwtw.github.io/* 加進允許清單';
+    if (r === 'liveChatEnded' || r === 'liveChatNotFound') return '聊天室已結束或找不到';
+    if (r === 'liveChatDisabled') return '這場直播關閉了聊天室';
+    if (r === 'forbidden' || err.status === 403) return '沒有權限讀取這個聊天室：' + err.message;
+    return err.message;
+  }
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const seen = new Set();
+
+  async function findChat() {
+    for (;;) {
+      try {
+        const d = await api('videos', { part: 'liveStreamingDetails,snippet', id: VIDEO });
+        const item = d.items?.[0];
+        if (!item) { status(`找不到影片 ${VIDEO}（網址錯了，或影片是私人的）\n30 秒後重試`, true); }
+        else if (item.liveStreamingDetails?.activeLiveChatId) {
+          status(`已連上：${item.snippet?.title || VIDEO}`, false);
+          return item.liveStreamingDetails.activeLiveChatId;
+        } else status('直播還沒開始或已經結束，聊天室還沒開。\n30 秒後再試一次', true);
+      } catch (err) { status('⚠ ' + explain(err) + '\n30 秒後重試', true); }
+      await sleep(30000);
+    }
+  }
+
+  async function run() {
+    status('連線到 YouTube 聊天室…', true);
+    for (;;) {
+      const chatId = await findChat();
+      let pageToken = '', first = true;
+      for (;;) {
+        try {
+          const q = { liveChatId: chatId, part: 'snippet,authorDetails', maxResults: 200 };
+          if (pageToken) q.pageToken = pageToken;
+          const d = await api('liveChat/messages', q);
+          pageToken = d.nextPageToken || pageToken;
+          for (const m of d.items || []) {
+            if (seen.has(m.id)) continue;
+            seen.add(m.id);
+            if (first) continue;   // skip the backlog that was there before we connected
+            const s = m.snippet || {}, a = m.authorDetails || {};
+            let text = '', cls = '', amount = '';
+            if (s.type === 'textMessageEvent') text = s.textMessageDetails?.messageText ?? s.displayMessage;
+            else if (s.type === 'superChatEvent') { text = s.superChatDetails?.userComment || '感謝支持！'; cls = 'sc'; amount = s.superChatDetails?.amountDisplayString || ''; }
+            else if (s.type === 'superStickerEvent') { text = '送出貼圖'; cls = 'sc'; amount = s.superStickerDetails?.amountDisplayString || ''; }
+            else continue;
+            text = clean(text || '');
+            if (!text) continue;
+            if (!cls) cls = a.isChatOwner ? 'owner' : (a.isChatModerator ? 'mod' : '');
+            enqueue({ text, cls, amount, author: a.displayName || '' });
+          }
+          if (first) { first = false; status('彈幕開始了：之後的新留言會飛過畫面', false); }
+          if (seen.size > 5000) { const keep = [...seen].slice(-2000); seen.clear(); keep.forEach(x => seen.add(x)); }
+          await sleep(Math.max(POLL, d.pollingIntervalMillis || 0));
+        } catch (err) {
+          status('⚠ ' + explain(err), true);
+          if (err.reason === 'liveChatEnded' || err.reason === 'liveChatNotFound') break;
+          await sleep(err.reason === 'quotaExceeded' ? 300000 : 15000);
+        }
+      }
+    }
+  }
+  run();
+})();
+</script>
+</body>
+</html>
