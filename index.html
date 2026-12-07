@@ -63,8 +63,8 @@
       </g>
       <!-- V: head (two arms open like a mouth when talking) -->
       <g id="head">
-        <g id="vL"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="-170,-264 -74,-264 30,-84 -46,-84"/><g class="look-glasses"><circle cx="-75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M -68 -205 q -8 -3 -14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="-104" y1="-192" x2="-124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g></g>
-        <g id="vR"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="170,-264 74,-264 -30,-84 46,-84"/><g class="look-glasses"><circle cx="75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M 68 -205 q 8 -3 14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="104" y1="-192" x2="124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g><g class="look-earring"><g id="earSwing" transform="translate(134 -250)"><rect x="-10" y="-2" width="20" height="46" rx="10" fill="url(#gold)"/><circle cx="0" cy="60" r="10.5" fill="url(#gold)"/></g></g></g>
+        <g id="vL"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="-182,-290 -26,-290 0,-178 0,-72 -96,-72"/><g class="look-glasses"><circle cx="-75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M -68 -205 q -8 -3 -14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="-104" y1="-192" x2="-124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g></g>
+        <g id="vR"><polygon fill="url(#fill)" stroke="url(#fill)" stroke-width="16" stroke-linejoin="round" points="182,-290 26,-290 0,-178 0,-72 96,-72"/><g class="look-glasses"><circle cx="75" cy="-188" r="29" fill="rgba(255,255,255,.28)" stroke="#2b2b30" stroke-width="7"/><path d="M 68 -205 q 8 -3 14 4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/><line x1="104" y1="-192" x2="124" y2="-200" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/></g><g class="look-earring"><g id="earSwing" transform="translate(142 -262)"><rect x="-10" y="-2" width="20" height="46" rx="10" fill="url(#gold)"/><circle cx="0" cy="60" r="10.5" fill="url(#gold)"/></g></g></g>
         <path id="bridge" class="look-glasses" fill="none" stroke="#2b2b30" stroke-width="6" stroke-linecap="round"/>
       </g>
       <!-- G: body -->
@@ -304,7 +304,7 @@
     earW += (-40 * earA - 2.2 * earW) * dt + Math.sin(phase * 2) * 60 * k * dt;
     earA += earW * dt;
     earA = Math.max(-35, Math.min(35, earA));
-    el.earSwing.setAttribute('transform', `translate(134 -250) rotate(${(earA - parentRot).toFixed(2)}) scale(1.4)`);
+    el.earSwing.setAttribute('transform', `translate(142 -262) rotate(${(earA - parentRot).toFixed(2)}) scale(1.4)`);
 
     // body: gentle pulse
     const s = 1 + breathe * 0.012 + Math.sin(phase * 2) * 0.04 * k;
